@@ -45,7 +45,9 @@ async def app(test_container: AsyncContainer) -> FastAPI:
 
 @pytest_asyncio.fixture
 async def client(app: FastAPI) -> AsyncGenerator[AsyncClient]:
-    async with AsyncClient(transport=ASGITransport(app=app), base_url="http://test") as ac:
+    # 기본적으로 유효한 토큰을 헤더에 포함
+    headers = {"Authorization": "Bearer valid-token"}
+    async with AsyncClient(transport=ASGITransport(app=app), base_url="http://test", headers=headers) as ac:
         yield ac
 
 

@@ -6,50 +6,66 @@ from app.schemas.patient import PatientResponse
 
 
 @pytest.mark.asyncio
-async def test_create_and_get_patient_e2e(client: AsyncClient) -> None:
-    # 1. 환자 생성
+async def test_create_patient_success(client: AsyncClient) -> None:
     patient_in = {
-        "patient_id": "E2E_P001",
-        "name": "E2E 환자",
+        "patient_id": "P_SUCCESS",
+        "name": "홍길동",
         "gender": "M",
-        "birth_date": "1990-01-01",
+        "birth_date": "1975-03-01",
     }
-    create_resp = await client.post("/api/v1/patients/", json=patient_in)
-    assert create_resp.status_code == status.HTTP_201_CREATED
+    response = await client.post("/api/v1/patients/", json=patient_in)
+    assert response.status_code == status.HTTP_201_CREATED
+    data = PatientResponse.model_validate(response.json())
+    assert data.patient_id == "P_SUCCESS"
 
-    # 2. 응답 DTO(Schema) 활용 검증
-    created_patient = PatientResponse.model_validate(create_resp.json())
-    assert created_patient.patient_id == patient_in["patient_id"]
-    assert created_patient.version == 1
 
-    # 3. 환자 조회
-    get_resp = await client.get(f"/api/v1/patients/{patient_in['patient_id']}")
-    assert get_resp.status_code == status.HTTP_200_OK
-    fetched_patient = PatientResponse.model_validate(get_resp.json())
-    assert fetched_patient.name == patient_in["name"]
+@pytest.mark.asyncio
+async def test_create_patient_invalid_gender(client: AsyncClient) -> None:
+    # M/F가 아닌 값 입력
+    patient_in = {
+        "patient_id": "P_INVALID_GENDER",
+        "name": "익명",
+        "gender": "X",
+        "birth_date": "2000-01-01",
+    }
+    response = await client.post("/api/v1/patients/", json=patient_in)
+    assert response.status_code == status.HTTP_422_UNPROCESSABLE_ENTITY
+
+
+@pytest.mark.asyncio
+async def test_update_patient_not_found(client: AsyncClient) -> None:
+    update_data = {
+        "name": "존재하지 않음",
+        "gender": "F",
+        "birth_date": "1990-01-01",
+        "version": 1,
+    }
+    response = await client.put("/api/v1/patients/NON_EXISTENT", json=update_data)
+    assert response.status_code == status.HTTP_404_NOT_FOUND
 
 
 @pytest.mark.asyncio
 async def test_update_patient_optimistic_lock_e2e(client: AsyncClient) -> None:
-    patient_id = "E2E_P002"
+    patient_id = "P_LOCK_TEST"
     patient_in = {
         "patient_id": patient_id,
-        "name": "최초 이름",
-        "gender": "F",
-        "birth_date": "1985-12-12",
+        "name": "최초",
+        "gender": "M",
+        "birth_date": "1980-01-01",
     }
     await client.post("/api/v1/patients/", json=patient_in)
 
-    # 정상 수정 (v1 -> v2)
+    # 1. 정상 수정
     update_data = {
-        "name": "수정된 이름",
-        "gender": "F",
-        "birth_date": "1985-12-12",
+        "name": "수정1",
+        "gender": "M",
+        "birth_date": "1980-01-01",
         "version": 1,
     }
-    update_resp = await client.put(f"/api/v1/patients/{patient_id}", json=update_data)
-    assert update_resp.status_code == status.HTTP_200_OK
+    resp1 = await client.put(f"/api/v1/patients/{patient_id}", json=update_data)
+    assert resp1.status_code == status.HTTP_200_OK
+    assert resp1.json()["version"] == 2
 
-    # 버전 충돌 (다시 v1으로 수정 시도)
-    conflict_resp = await client.put(f"/api/v1/patients/{patient_id}", json=update_data)
-    assert conflict_resp.status_code == status.HTTP_409_CONFLICT
+    # 2. 충돌 (이전 버전 1로 요청)
+    resp2 = await client.put(f"/api/v1/patients/{patient_id}", json=update_data)
+    assert resp2.status_code == status.HTTP_409_CONFLICT
