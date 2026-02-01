@@ -1,10 +1,9 @@
 from datetime import datetime
-from typing import Annotated, Literal
+from typing import Annotated
 
 from pydantic import BaseModel, ConfigDict, Field
 
-# 허용된 Vital 유형 정의
-VitalType = Literal["HR", "RR", "SBP", "DBP", "SpO2", "BT"]
+from app.models.enums import VitalType
 
 
 class VitalBase(BaseModel):
@@ -23,7 +22,14 @@ class VitalResponse(VitalBase):
     model_config = ConfigDict(from_attributes=True)
 
 
+class VitalQueryItem(BaseModel):
+    recorded_at: Annotated[datetime, Field(title="측정 시간")]
+    value: Annotated[float, Field(title="측정값")]
+
+    model_config = ConfigDict(from_attributes=True)
+
+
 class VitalQueryResult(BaseModel):
-    patient_id: str
-    vital_type: str | None = None
-    items: list[dict[str, datetime | float]]
+    patient_id: Annotated[str, Field(title="환자 ID")]
+    vital_type: Annotated[VitalType | None, Field(title="Vital 유형")] = None
+    items: Annotated[list[VitalQueryItem], Field(title="생체 신호 목록")]

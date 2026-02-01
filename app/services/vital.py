@@ -5,6 +5,8 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from sqlalchemy.orm.exc import StaleDataError
 
 from app.core.transactions import transactional
+from app.dto.vital import VitalDTO
+from app.models.enums import VitalType
 from app.models.vital import VitalModel
 from app.repositories.patient import PatientRepository
 from app.repositories.vital import VitalRepository
@@ -23,7 +25,7 @@ class VitalService:
         self.session = session
 
     @transactional
-    async def upsert_vital(self, vital_in: VitalCreate) -> VitalModel:
+    async def upsert_vital(self, vital_in: VitalCreate) -> VitalDTO:
         if not await self.patient_repository.get_by_patient_id(vital_in.patient_id):
             raise HTTPException(
                 status_code=status.HTTP_404_NOT_FOUND,
@@ -48,7 +50,8 @@ class VitalService:
             target = VitalModel(**vital_in.model_dump(exclude={"version"}), version=1)
 
         try:
-            return await self.vital_repository.upsert(target)
+            await self.vital_repository.upsert(target)
+            return VitalDTO.model_validate(target)
         except StaleDataError:
             raise HTTPException(
                 status_code=status.HTTP_409_CONFLICT,
@@ -60,11 +63,12 @@ class VitalService:
         patient_id: str,
         from_at: datetime | None = None,
         to_at: datetime | None = None,
-        vital_type: str | None = None,
-    ) -> list[VitalModel]:
+        vital_type: VitalType | None = None,
+    ) -> list[VitalDTO]:
         if not await self.patient_repository.get_by_patient_id(patient_id):
             raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Patient not found.")
 
-        return await self.vital_repository.get_vitals_by_patient(
+        vitals = await self.vital_repository.get_vitals_by_patient(
             patient_id=patient_id, from_at=from_at, to_at=to_at, vital_type=vital_type
         )
+        return [VitalDTO.model_validate(v) for v in vitals]

@@ -3,10 +3,12 @@ from typing import Annotated
 
 from pydantic import BaseModel, ConfigDict, Field
 
+from app.models.enums import Gender
+
 
 class PatientBase(BaseModel):
     name: Annotated[str, Field(title="이름", description="환자 이름")]
-    gender: Annotated[str, Field(title="성별", description="성별 (M/F)")]
+    gender: Annotated[Gender, Field(title="성별", description="성별 (M/F)")]
     birth_date: Annotated[date, Field(title="생년월일", description="생년월일 (YYYY-MM-DD)")]
 
 

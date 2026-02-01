@@ -6,6 +6,7 @@ from sqlalchemy.ext.asyncio import AsyncEngine, AsyncSession, async_sessionmaker
 from app.core.config import Settings, get_settings
 from app.repositories.patient import PatientRepository, SQLAlchemyPatientRepository
 from app.repositories.vital import SQLAlchemyVitalRepository, VitalRepository
+from app.services.inference import InferenceService
 from app.services.patient import PatientService
 from app.services.vital import VitalService
 
@@ -48,3 +49,12 @@ class AppProvider(Provider):
         session: AsyncSession,
     ) -> VitalService:
         return VitalService(vital_repository, patient_repository, session)
+
+    @provide(scope=Scope.REQUEST)
+    def get_inference_service(
+        self,
+        vital_repository: VitalRepository,
+        patient_repository: PatientRepository,
+        settings: Settings,
+    ) -> InferenceService:
+        return InferenceService(vital_repository, patient_repository, settings)

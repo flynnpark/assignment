@@ -4,6 +4,7 @@ from sqlalchemy import BigInteger, CheckConstraint, Date, Integer, String
 from sqlalchemy.orm import Mapped, mapped_column, relationship
 
 from app.db.base_class import Base, TimestampMixin
+from app.models.enums import Gender
 
 
 class PatientModel(Base, TimestampMixin):
@@ -19,4 +20,4 @@ class PatientModel(Base, TimestampMixin):
     vitals = relationship("VitalModel", back_populates="patient", cascade="all, delete-orphan")
 
     __mapper_args__ = {"version_id_col": version}
-    __table_args__ = (CheckConstraint("gender IN ('M', 'F')", name="check_gender_m_f"),)
+    __table_args__ = (CheckConstraint(f"gender IN ('{Gender.MALE}', '{Gender.FEMALE}')", name="check_gender_m_f"),)

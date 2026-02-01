@@ -4,6 +4,7 @@ from typing import Protocol
 from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 
+from app.models.enums import VitalType
 from app.models.vital import VitalModel
 
 
@@ -19,7 +20,7 @@ class VitalRepository(Protocol):
         patient_id: str,
         from_at: datetime | None = None,
         to_at: datetime | None = None,
-        vital_type: str | None = None,
+        vital_type: VitalType | None = None,
     ) -> list[VitalModel]: ...
 
 
@@ -46,7 +47,7 @@ class SQLAlchemyVitalRepository(VitalRepository):
         patient_id: str,
         from_at: datetime | None = None,
         to_at: datetime | None = None,
-        vital_type: str | None = None,
+        vital_type: VitalType | None = None,
     ) -> list[VitalModel]:
         query = select(VitalModel).where(VitalModel.patient_id == patient_id)
         if from_at:

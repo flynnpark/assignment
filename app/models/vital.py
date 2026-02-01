@@ -4,6 +4,7 @@ from sqlalchemy import BigInteger, CheckConstraint, DateTime, Float, ForeignKey,
 from sqlalchemy.orm import Mapped, mapped_column, relationship
 
 from app.db.base_class import Base, TimestampMixin
+from app.models.enums import VitalType
 
 
 class VitalModel(Base, TimestampMixin):
@@ -21,5 +22,8 @@ class VitalModel(Base, TimestampMixin):
     __mapper_args__ = {"version_id_col": version}
     __table_args__ = (
         UniqueConstraint("patient_id", "recorded_at", "vital_type", name="uq_vital_patient_record_type"),
-        CheckConstraint("vital_type IN ('HR', 'RR', 'SBP', 'DBP', 'SpO2', 'BT')", name="check_vital_type_valid"),
+        CheckConstraint(
+            f"vital_type IN ({', '.join([f"'{t}'" for t in VitalType])})",
+            name="check_vital_type_valid",
+        ),
     )
