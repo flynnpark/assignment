@@ -1,7 +1,7 @@
 from datetime import datetime
 from typing import Annotated
 
-from pydantic import BaseModel, Field
+from pydantic import BaseModel, ConfigDict, Field
 
 from app.models.enums import RiskLevel
 
@@ -18,3 +18,5 @@ class VitalRiskResponse(BaseModel):
     data_points_analyzed: Annotated[int, Field(title="분석된 데이터 포인트 수")]
     time_range: Annotated[dict[str, datetime], Field(title="분석 대상 시간 범위")]
     evaluated_at: Annotated[datetime, Field(title="분석 수행 시점")]
+
+    model_config = ConfigDict(from_attributes=True)

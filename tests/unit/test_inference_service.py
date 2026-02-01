@@ -15,7 +15,6 @@ from tests.factories import TestDataFactory
 async def inference_patient_id(test_container: AsyncContainer, factory: type[TestDataFactory]) -> str:
     async with test_container() as req:
         service = await req.get(PatientService)
-        # 고유한 ID 생성하여 중복 방지
         pid = f"RISK_TEST_{uuid.uuid4().hex[:8]}"
         await service.create_patient(factory.create_patient_in(patient_id=pid))
         return pid
@@ -62,7 +61,6 @@ async def test_risk_level_high(
         vit_service = await req.get(VitalService)
 
         now = datetime.now()
-        # 3개 조건 모두 충족을 위해 평균을 조절 (충분히 큰/작은 값 입력)
         await vit_service.upsert_vital(factory.create_vital_in(inference_patient_id, now, VitalType.HR, 150.0))
         await vit_service.upsert_vital(factory.create_vital_in(inference_patient_id, now, VitalType.SBP, 80.0))
         await vit_service.upsert_vital(factory.create_vital_in(inference_patient_id, now, VitalType.SpO2, 85.0))
@@ -70,6 +68,35 @@ async def test_risk_level_high(
         dto = await inf_service.calculate_vital_risk(inference_patient_id)
         assert dto.risk_level == RiskLevel.HIGH
         assert len(dto.triggered_rules) == 3
+
+
+@pytest.mark.asyncio
+async def test_inference_empty_data(test_container: AsyncContainer, inference_patient_id: str) -> None:
+    async with test_container() as req:
+        inf_service = await req.get(InferenceService)
+        # 데이터가 아예 없는 경우
+        dto = await inf_service.calculate_vital_risk(inference_patient_id)
+        assert dto.risk_level == RiskLevel.LOW
+        assert dto.data_points_analyzed == 0
+
+
+@pytest.mark.asyncio
+async def test_risk_level_boundary_values(
+    test_container: AsyncContainer, factory: type[TestDataFactory], inference_patient_id: str
+) -> None:
+    async with test_container() as req:
+        inf_service = await req.get(InferenceService)
+        vit_service = await req.get(VitalService)
+
+        now = datetime.now()
+        # 경계값 테스트 (HR=120, SBP=90, SpO2=90) -> 초과/미만이 아니므로 LOW여야 함
+        await vit_service.upsert_vital(factory.create_vital_in(inference_patient_id, now, VitalType.HR, 120.0))
+        await vit_service.upsert_vital(factory.create_vital_in(inference_patient_id, now, VitalType.SBP, 90.0))
+        await vit_service.upsert_vital(factory.create_vital_in(inference_patient_id, now, VitalType.SpO2, 90.0))
+
+        dto = await inf_service.calculate_vital_risk(inference_patient_id)
+        assert dto.risk_level == RiskLevel.LOW
+        assert len(dto.triggered_rules) == 0
 
 
 @pytest.mark.asyncio
