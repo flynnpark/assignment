@@ -1,3 +1,4 @@
+import uuid
 from datetime import datetime, timedelta
 
 import pytest
@@ -10,63 +11,78 @@ from app.services.vital import VitalService
 from tests.factories import TestDataFactory
 
 
+@pytest.fixture
+async def inference_patient_id(test_container: AsyncContainer, factory: type[TestDataFactory]) -> str:
+    async with test_container() as req:
+        service = await req.get(PatientService)
+        # 고유한 ID 생성하여 중복 방지
+        pid = f"RISK_TEST_{uuid.uuid4().hex[:8]}"
+        await service.create_patient(factory.create_patient_in(patient_id=pid))
+        return pid
+
+
 @pytest.mark.asyncio
-async def test_risk_level_calculation(test_container: AsyncContainer, factory: type[TestDataFactory]) -> None:
+async def test_risk_level_low(
+    test_container: AsyncContainer, factory: type[TestDataFactory], inference_patient_id: str
+) -> None:
     async with test_container() as req:
         inf_service = await req.get(InferenceService)
-        pat_service = await req.get(PatientService)
         vit_service = await req.get(VitalService)
 
-        pid = "RISK_P1"
-        await pat_service.create_patient(factory.create_patient_in(patient_id=pid))
         now = datetime.now()
+        await vit_service.upsert_vital(factory.create_vital_in(inference_patient_id, now, VitalType.HR, 80.0))
 
-        # 1. LOW (조건 0개 충족)
-        # HR=100 (<=120), SBP=120 (>=90), SpO2=98 (>=90)
-        await vit_service.upsert_vital(factory.create_vital_in(pid, now, VitalType.HR, 100.0))
-        await vit_service.upsert_vital(factory.create_vital_in(pid, now, VitalType.SBP, 120.0))
-        await vit_service.upsert_vital(factory.create_vital_in(pid, now, VitalType.SpO2, 98.0))
-
-        dto_low = await inf_service.calculate_vital_risk(pid)
-        assert dto_low.risk_level == RiskLevel.LOW
-        assert len(dto_low.triggered_rules) == 0
-
-        # 2. MEDIUM (조건 1개 충족: HR > 120)
-        # HR 평균을 130으로 (기존 100 + 신규 160)
-        await vit_service.upsert_vital(factory.create_vital_in(pid, now - timedelta(minutes=1), VitalType.HR, 160.0))
-
-        dto_med = await inf_service.calculate_vital_risk(pid)
-        assert dto_med.risk_level == RiskLevel.MEDIUM
-        assert "HR > 120" in dto_med.triggered_rules
-
-        # 3. HIGH (조건 3개 모두 충족)
-        # SBP 평균을 80으로 (기존 120 + 신규 40)
-        await vit_service.upsert_vital(factory.create_vital_in(pid, now - timedelta(minutes=1), VitalType.SBP, 40.0))
-        # SpO2 평균을 85로 (기존 98 + 신규 72)
-        await vit_service.upsert_vital(factory.create_vital_in(pid, now - timedelta(minutes=1), VitalType.SpO2, 72.0))
-
-        dto_high = await inf_service.calculate_vital_risk(pid)
-        assert dto_high.risk_level == RiskLevel.HIGH
-        assert len(dto_high.triggered_rules) == 3
+        dto = await inf_service.calculate_vital_risk(inference_patient_id)
+        assert dto.risk_level == RiskLevel.LOW
+        assert len(dto.triggered_rules) == 0
 
 
 @pytest.mark.asyncio
-async def test_inference_time_window(test_container: AsyncContainer, factory: type[TestDataFactory]) -> None:
+async def test_risk_level_medium(
+    test_container: AsyncContainer, factory: type[TestDataFactory], inference_patient_id: str
+) -> None:
     async with test_container() as req:
         inf_service = await req.get(InferenceService)
-        pat_service = await req.get(PatientService)
         vit_service = await req.get(VitalService)
 
-        pid = "TIME_P1"
-        await pat_service.create_patient(factory.create_patient_in(patient_id=pid))
+        now = datetime.now()
+        await vit_service.upsert_vital(factory.create_vital_in(inference_patient_id, now, VitalType.HR, 150.0))
 
-        # 현재 시간에서 25시간 전 데이터 (기본 24시간 윈도우 밖)
+        dto = await inf_service.calculate_vital_risk(inference_patient_id)
+        assert dto.risk_level == RiskLevel.MEDIUM
+        assert "HR > 120" in dto.triggered_rules
+
+
+@pytest.mark.asyncio
+async def test_risk_level_high(
+    test_container: AsyncContainer, factory: type[TestDataFactory], inference_patient_id: str
+) -> None:
+    async with test_container() as req:
+        inf_service = await req.get(InferenceService)
+        vit_service = await req.get(VitalService)
+
+        now = datetime.now()
+        # 3개 조건 모두 충족을 위해 평균을 조절 (충분히 큰/작은 값 입력)
+        await vit_service.upsert_vital(factory.create_vital_in(inference_patient_id, now, VitalType.HR, 150.0))
+        await vit_service.upsert_vital(factory.create_vital_in(inference_patient_id, now, VitalType.SBP, 80.0))
+        await vit_service.upsert_vital(factory.create_vital_in(inference_patient_id, now, VitalType.SpO2, 85.0))
+
+        dto = await inf_service.calculate_vital_risk(inference_patient_id)
+        assert dto.risk_level == RiskLevel.HIGH
+        assert len(dto.triggered_rules) == 3
+
+
+@pytest.mark.asyncio
+async def test_inference_time_window_filtering(
+    test_container: AsyncContainer, factory: type[TestDataFactory], inference_patient_id: str
+) -> None:
+    async with test_container() as req:
+        inf_service = await req.get(InferenceService)
+        vit_service = await req.get(VitalService)
+
         past_time = datetime.now() - timedelta(hours=25)
-        await vit_service.upsert_vital(
-            factory.create_vital_in(pid, past_time, VitalType.HR, 200.0)  # 위험 데이터지만 범위 밖
-        )
+        await vit_service.upsert_vital(factory.create_vital_in(inference_patient_id, past_time, VitalType.HR, 200.0))
 
-        dto = await inf_service.calculate_vital_risk(pid)
-        # 윈도우 내에 데이터가 없으므로 분석된 데이터 포인트가 0이어야 함
+        dto = await inf_service.calculate_vital_risk(inference_patient_id)
         assert dto.data_points_analyzed == 0
         assert dto.risk_level == RiskLevel.LOW

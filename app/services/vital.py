@@ -36,8 +36,12 @@ class VitalService:
         )
 
         if existing:
+            # 낙관적 락 명시적 검증
             if existing.version != vital_in.version:
                 raise ConflictError("버전이 일치하지 않습니다.")
+
+            # 중요: 로드된 객체의 버전을 현재 요청 버전으로 명시 (SQLAlchemy 업데이트 기준점)
+            existing.version = vital_in.version
             existing.value = vital_in.value
             target = existing
         else:
@@ -46,6 +50,8 @@ class VitalService:
         try:
             await self.vital_repository.upsert(target)
             await self.session.flush()
+            # flush 후 즉시 DB의 값을 인스턴스에 반영 (버전 증가 포함)
+            await self.session.refresh(target)
             return VitalDTO.model_validate(target)
         except StaleDataError:
             raise ConflictError("동시성 충돌이 발생했습니다.") from None

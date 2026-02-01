@@ -29,6 +29,7 @@ class PatientService:
         )
         await self.repository.create(new_patient)
         await self.session.flush()
+        await self.session.refresh(new_patient)
         return PatientDTO.model_validate(new_patient)
 
     @transactional
@@ -47,6 +48,7 @@ class PatientService:
 
             await self.repository.update(patient)
             await self.session.flush()
+            await self.session.refresh(patient)
             return PatientDTO.model_validate(patient)
         except StaleDataError:
             raise ConflictError("수정 중 동시성 충돌이 발생했습니다.") from None
