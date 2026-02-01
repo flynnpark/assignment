@@ -1,82 +1,65 @@
-# Aitrics Assignment
+# Aitrics Assignment - Patient Vital Monitoring System
 
-AITRICS 과제 전형을 위한 FastAPI 기반의 Vital Sign 분석 서비스입니다.
+본 프로젝트는 환자의 생체 신호(Vital Signs)를 실시간으로 수집하고, 수집된 데이터를 바탕으로 환자의 위험도를 분석하는 API 서버입니다.
 
-## 🛠 Tech Stack
+## 🚀 주요 기능
 
-- **Language**: Python 3.14
-- **Framework**: FastAPI
+- **환자 관리**: 환자 등록, 정보 수정(낙관적 락 적용), 조회
+- **생체 신호 수집 (UPSERT)**: 복합 식별자(환자ID, 측정시간, 타입) 기반의 저장 및 수정 (낙관적 락 적용)
+- **위험도 분석 (Inference)**: 최근 24시간 Vital 데이터를 분석하여 위험 등급(LOW, MEDIUM, HIGH) 산출
+- **인증**: Bearer Token 기반의 보안 강화
+
+## 🛠 기술 스택
+
+- **Backend**: Python 3.14, FastAPI
+- **Database**: SQLAlchemy (Async), SQLite (Aiosqlite)
+- **DI Framework**: Dishka
+- **Validation**: Pydantic v2
+- **Testing**: Pytest, httpx
+- **Linting/Formatting**: Ruff, Black, Mypy
 - **Package Manager**: uv
-- **Architecture**: Layered Architecture (Controller -> Service -> Repository)
-- **Tools**: Ruff, Black, Mypy, Pytest
 
-## 🚀 Getting Started
+## 🏗 아키텍처 및 설계 특징
 
-### 1. Prerequisites
+### Layered Architecture
+- **Controller (API)**: 요청 접수 및 응답 스키마 변환
+- **Service**: 비즈니스 로직 및 트랜잭션 관리
+- **Repository**: 데이터 영속성 제어 (추상화 적용)
+- **DTO**: 계층 간 데이터 전달을 위한 순수 데이터 객체
 
-이 프로젝트는 `uv`를 사용하여 패키지를 관리합니다.
+### 의존성 주입 (Dependency Injection)
+- `dishka` 프레임워크를 도입하여 계층 간 결합도를 낮추고 테스트 용이성을 확보했습니다.
 
+### 낙관적 락 (Optimistic Lock) 설계
+- `version` 필드를 도입하여 동시 수정 충돌을 방지합니다.
+- SQLAlchemy의 `version_id_col` 기능을 활용하여 원자적인 업데이트를 수행하며, 충돌 시 `409 Conflict`를 반환합니다.
+
+## 🏃 실행 방법
+
+### 환경 변수 설정
 ```bash
-# uv 설치 (if not installed)
-curl -LsSf https://astral.sh/uv/install.sh | sh
+cp .env.example .env
+# .env 파일 내 API_TOKEN 등을 필요에 따라 수정
 ```
 
-### 2. Installation
-
-프로젝트 의존성을 설치합니다.
-
+### Docker를 이용한 실행
 ```bash
-uv sync --dev
+docker build -t aitrics-app .
+docker run -p 8000:8000 aitrics-app
 ```
 
-### 3. Running the App
-
-개발 서버를 실행합니다.
-
+### 로컬 실행 (uv 사용 시)
 ```bash
-uv run fastapi dev app/main.py
+uv sync
+uv run uvicorn app.main:app --reload
 ```
 
-- API 문서 (Swagger UI): http://127.0.0.1:8000/docs
-- ReDoc: http://127.0.0.1:8000/redoc
-
-## ✅ Development
-
-### Testing
-
-비동기 테스트가 포함되어 있습니다.
-
+## ✅ 테스트 실행
 ```bash
 uv run pytest
 ```
 
-### Linting & Formatting
-
-코드 스타일과 타입 안전성을 검사합니다.
-
-```bash
-# 린트 검사 및 자동 수정
-uv run ruff check . --fix
-
-# 코드 포맷팅
-uv run ruff format .
-
-# 타입 검사
-uv run mypy .
-```
-
-## 📂 Project Structure
-
-```
-.
-├── app/
-│   ├── api/            # API Endpoints & Dependencies
-│   ├── core/           # Config & Settings
-│   ├── models/         # Database Models (Mock)
-│   ├── repositories/   # Data Access Layer
-│   ├── schemas/        # Pydantic Schemas (DTO)
-│   ├── services/       # Business Logic
-│   └── main.py         # App Entrypoint
-├── tests/              # Test Code
-└── pyproject.toml      # Project Configuration
-```
+## 📚 API 문서
+서버 실행 후 아래 주소에서 Swagger 문서를 확인할 수 있습니다.
+- Swagger UI: `http://localhost:8000/docs`
+- Redoc: `http://localhost:8000/redoc`
