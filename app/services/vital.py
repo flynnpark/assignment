@@ -1,9 +1,9 @@
 from datetime import datetime
 
-from fastapi import HTTPException, status
 from sqlalchemy.ext.asyncio import AsyncSession
 from sqlalchemy.orm.exc import StaleDataError
 
+from app.core.exceptions import ConflictError, EntityNotFoundError
 from app.core.transactions import transactional
 from app.dto.vital import VitalDTO
 from app.models.enums import VitalType
@@ -27,10 +27,7 @@ class VitalService:
     @transactional
     async def upsert_vital(self, vital_in: VitalCreate) -> VitalDTO:
         if not await self.patient_repository.get_by_patient_id(vital_in.patient_id):
-            raise HTTPException(
-                status_code=status.HTTP_404_NOT_FOUND,
-                detail=f"Patient with ID {vital_in.patient_id} not found.",
-            )
+            raise EntityNotFoundError("환자 정보를 찾을 수 없습니다.")
 
         existing = await self.vital_repository.get_by_composite_key(
             patient_id=vital_in.patient_id,
@@ -40,10 +37,7 @@ class VitalService:
 
         if existing:
             if existing.version != vital_in.version:
-                raise HTTPException(
-                    status_code=status.HTTP_409_CONFLICT,
-                    detail="버전이 일치하지 않습니다. 최신 데이터를 조회한 후 다시 시도해주세요.",
-                )
+                raise ConflictError("버전이 일치하지 않습니다.")
             existing.value = vital_in.value
             target = existing
         else:
@@ -51,13 +45,10 @@ class VitalService:
 
         try:
             await self.vital_repository.upsert(target)
-            await self.session.flush()  # version 증가 반영
+            await self.session.flush()
             return VitalDTO.model_validate(target)
         except StaleDataError:
-            raise HTTPException(
-                status_code=status.HTTP_409_CONFLICT,
-                detail="수정 중 동시성 충돌이 발생했습니다. 다시 시도해주세요.",
-            ) from None
+            raise ConflictError("동시성 충돌이 발생했습니다.") from None
 
     async def get_patient_vitals(
         self,
@@ -67,7 +58,7 @@ class VitalService:
         vital_type: VitalType | None = None,
     ) -> list[VitalDTO]:
         if not await self.patient_repository.get_by_patient_id(patient_id):
-            raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Patient not found.")
+            raise EntityNotFoundError("환자 정보를 찾을 수 없습니다.")
 
         vitals = await self.vital_repository.get_vitals_by_patient(
             patient_id=patient_id, from_at=from_at, to_at=to_at, vital_type=vital_type

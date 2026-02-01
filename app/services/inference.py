@@ -1,8 +1,7 @@
 from datetime import datetime, timedelta
 
-from fastapi import HTTPException, status
-
 from app.core.config import Settings
+from app.core.exceptions import EntityNotFoundError
 from app.dto.inference import VitalRiskDTO
 from app.models.enums import RiskLevel, VitalType
 from app.repositories.patient import PatientRepository
@@ -23,10 +22,7 @@ class InferenceService:
     async def calculate_vital_risk(self, patient_id: str) -> VitalRiskDTO:
         patient = await self.patient_repository.get_by_patient_id(patient_id)
         if not patient:
-            raise HTTPException(
-                status_code=status.HTTP_404_NOT_FOUND,
-                detail="Patient not found.",
-            )
+            raise EntityNotFoundError("환자 정보를 찾을 수 없습니다.")
 
         now = datetime.now()
         start_at = now - timedelta(hours=self.settings.vital_risk_time_window_hours)

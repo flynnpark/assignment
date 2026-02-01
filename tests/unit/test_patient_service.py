@@ -2,8 +2,8 @@ from datetime import date
 
 import pytest
 from dishka import AsyncContainer
-from fastapi import HTTPException
 
+from app.core.exceptions import ConflictError, InconsistentStateError
 from app.dto.patient import PatientDTO
 from app.models.enums import Gender
 from app.schemas.patient import PatientUpdate
@@ -23,10 +23,9 @@ async def test_service_create_patient(test_container: AsyncContainer, factory: t
         assert isinstance(dto, PatientDTO)
         assert dto.patient_id == patient_in.patient_id
 
-        # 중복 생성 에러
-        with pytest.raises(HTTPException) as exc:
+        # 중복 생성 에러 (InconsistentStateError로 변경됨)
+        with pytest.raises(InconsistentStateError):
             await service.create_patient(patient_in)
-        assert exc.value.status_code == 400
 
 
 @pytest.mark.asyncio
@@ -42,7 +41,6 @@ async def test_service_update_lock(test_container: AsyncContainer, factory: type
         dto = await service.update_patient(patient_id, update_in)
         assert dto.version == 2
 
-        # 충돌 업데이트
-        with pytest.raises(HTTPException) as exc:
+        # 충돌 업데이트 (ConflictError로 변경됨)
+        with pytest.raises(ConflictError):
             await service.update_patient(patient_id, update_in)
-        assert exc.value.status_code == 409
