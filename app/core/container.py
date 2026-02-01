@@ -5,6 +5,7 @@ from sqlalchemy.ext.asyncio import AsyncEngine, AsyncSession, async_sessionmaker
 
 from app.core.config import Settings, get_settings
 from app.repositories.patient import PatientRepository, SQLAlchemyPatientRepository
+from app.services.patient import PatientService
 
 
 class AppProvider(Provider):
@@ -28,3 +29,7 @@ class AppProvider(Provider):
     @provide(scope=Scope.REQUEST)
     def get_patient_repository(self, session: AsyncSession) -> PatientRepository:
         return SQLAlchemyPatientRepository(session)
+
+    @provide(scope=Scope.REQUEST)
+    def get_patient_service(self, repository: PatientRepository, session: AsyncSession) -> PatientService:
+        return PatientService(repository, session)
