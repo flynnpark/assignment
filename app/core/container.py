@@ -7,6 +7,7 @@ from app.core.config import Settings, get_settings
 from app.repositories.patient import PatientRepository, SQLAlchemyPatientRepository
 from app.repositories.vital import SQLAlchemyVitalRepository, VitalRepository
 from app.services.patient import PatientService
+from app.services.vital import VitalService
 
 
 class AppProvider(Provider):
@@ -38,3 +39,12 @@ class AppProvider(Provider):
     @provide(scope=Scope.REQUEST)
     def get_patient_service(self, repository: PatientRepository, session: AsyncSession) -> PatientService:
         return PatientService(repository, session)
+
+    @provide(scope=Scope.REQUEST)
+    def get_vital_service(
+        self,
+        vital_repository: VitalRepository,
+        patient_repository: PatientRepository,
+        session: AsyncSession,
+    ) -> VitalService:
+        return VitalService(vital_repository, patient_repository, session)

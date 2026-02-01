@@ -49,7 +49,6 @@ class SQLAlchemyVitalRepository(VitalRepository):
         vital_type: str | None = None,
     ) -> list[VitalModel]:
         query = select(VitalModel).where(VitalModel.patient_id == patient_id)
-
         if from_at:
             query = query.where(VitalModel.recorded_at >= from_at)
         if to_at:
