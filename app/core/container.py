@@ -4,6 +4,7 @@ from dishka import Provider, Scope, provide
 from sqlalchemy.ext.asyncio import AsyncEngine, AsyncSession, async_sessionmaker, create_async_engine
 
 from app.core.config import Settings, get_settings
+from app.repositories.patient import PatientRepository, SQLAlchemyPatientRepository
 
 
 class AppProvider(Provider):
@@ -23,3 +24,7 @@ class AppProvider(Provider):
     async def get_db(self, sessionmaker: async_sessionmaker[AsyncSession]) -> AsyncGenerator[AsyncSession]:
         async with sessionmaker() as session:
             yield session
+
+    @provide(scope=Scope.REQUEST)
+    def get_patient_repository(self, session: AsyncSession) -> PatientRepository:
+        return SQLAlchemyPatientRepository(session)
