@@ -47,7 +47,7 @@ Vital 데이터는 시간에 따라 수집되는 **시계열(Time-series) 데이
 ### **(2) 환자 정보 수정 API (Optimistic Lock 必 적용)**
 
 > ⚠ 반드시 요청과 DB의 version 비교를 통한 낙관적 락 적용
-> 
+>
 - **Method**: `PUT`
 - **Endpoint**: `/api/v1/patients/{patient_id}`
 
@@ -75,10 +75,10 @@ Vital 데이터는 시간에 따라 수집되는 **시계열(Time-series) 데이
 ### **(1) Vital 데이터 저장/수정 API (UPSERT, Optimistic Lock 必 적용)**
 
 > ⚠ patient_id, recorded_at, vital_type를 복합 식별자로 사용하여 UPSERT 구현
-> 
-> 
+>
+>
 > ⚠ 업데이트 시 반드시 `version` 비교를 통한 낙관적 락 적용
-> 
+>
 - **Method**: `POST`
 - **Endpoint**: `/api/v1/vitals`
 
