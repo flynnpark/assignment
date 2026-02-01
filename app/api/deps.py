@@ -1,11 +1,14 @@
-from typing import Annotated, Any
+from typing import Annotated
 
 from fastapi import Header, HTTPException, status
+
+from app.core.config import get_settings
+from app.dto.auth import UserDTO
 
 
 async def get_current_user(
     authorization: Annotated[str | None, Header()] = None,
-) -> dict[str, Any]:
+) -> UserDTO:
     if not authorization:
         raise HTTPException(
             status_code=status.HTTP_401_UNAUTHORIZED,
@@ -19,8 +22,12 @@ async def get_current_user(
         )
 
     token = authorization.split(" ")[1]
-    # TODO: Implement actual token validation logic
-    if token != "valid-token":
-        pass  # For now, allow any token with 'Bearer ' prefix for testing
+    settings = get_settings()
 
-    return {"user_id": "test-user"}
+    if token != settings.api_token:
+        raise HTTPException(
+            status_code=status.HTTP_401_UNAUTHORIZED,
+            detail="Invalid or expired token",
+        )
+
+    return UserDTO(user_id="authenticated-user")

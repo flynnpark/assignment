@@ -12,6 +12,9 @@ class Settings(BaseSettings):
     # Inference
     vital_risk_time_window_hours: int = 24
 
+    # Security
+    api_token: str = "valid-token"
+
     model_config = SettingsConfigDict(env_file=".env")
 
 
