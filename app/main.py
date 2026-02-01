@@ -1,4 +1,4 @@
-from dishka import make_async_container
+from dishka import AsyncContainer, make_async_container
 from dishka.integrations.fastapi import setup_dishka
 from fastapi import FastAPI
 
@@ -9,7 +9,7 @@ from app.core.container import AppProvider
 settings = get_settings()
 
 
-def create_app() -> FastAPI:
+def create_app(container: AsyncContainer | None = None) -> FastAPI:
     app = FastAPI(title=settings.project_name)
     app.include_router(api_router, prefix=settings.api_v1_str)
 
@@ -17,8 +17,10 @@ def create_app() -> FastAPI:
     def read_root() -> dict[str, str]:
         return {"message": "Hello World from Layered Architecture with Dishka"}
 
-    # Dishka setup
-    container = make_async_container(AppProvider())
+    # Container setup
+    if container is None:
+        container = make_async_container(AppProvider())
+
     setup_dishka(container, app)
 
     return app
