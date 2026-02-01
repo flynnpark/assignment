@@ -1,12 +1,10 @@
-from datetime import datetime
 from typing import Annotated
 
 from dishka.integrations.fastapi import DishkaRoute, FromDishka
-from fastapi import APIRouter, Query, status
+from fastapi import APIRouter, Path, Query, status
 
-from app.models.enums import VitalType
 from app.schemas.patient import PatientCreate, PatientResponse, PatientUpdate
-from app.schemas.vital import VitalQueryItem, VitalQueryResult
+from app.schemas.vital import VitalQueryFilter, VitalQueryItem, VitalQueryResult
 from app.services.patient import PatientService
 from app.services.vital import VitalService
 
@@ -24,7 +22,7 @@ async def create_patient(
 
 @router.put("/{patient_id}", response_model=PatientResponse)
 async def update_patient(
-    patient_id: str,
+    patient_id: Annotated[str, Path(title="환자 ID")],
     patient_in: PatientUpdate,
     service: FromDishka[PatientService],
 ) -> PatientResponse:
@@ -34,7 +32,7 @@ async def update_patient(
 
 @router.get("/{patient_id}", response_model=PatientResponse)
 async def get_patient(
-    patient_id: str,
+    patient_id: Annotated[str, Path(title="환자 ID")],
     service: FromDishka[PatientService],
 ) -> PatientResponse:
     dto = await service.get_patient(patient_id)
@@ -43,17 +41,18 @@ async def get_patient(
 
 @router.get("/{patient_id}/vitals", response_model=VitalQueryResult)
 async def get_patient_vitals(
-    patient_id: str,
+    patient_id: Annotated[str, Path(title="환자 ID")],
     service: FromDishka[VitalService],
-    from_at: Annotated[datetime, Query(alias="from")],
-    to_at: Annotated[datetime, Query(alias="to")],
-    vital_type: VitalType | None = None,
+    query_filter: Annotated[VitalQueryFilter, Query()],
 ) -> VitalQueryResult:
     vitals_dto = await service.get_patient_vitals(
-        patient_id=patient_id, from_at=from_at, to_at=to_at, vital_type=vital_type
+        patient_id=patient_id,
+        from_at=query_filter.from_at,
+        to_at=query_filter.to_at,
+        vital_type=query_filter.vital_type,
     )
     return VitalQueryResult(
         patient_id=patient_id,
-        vital_type=vital_type,
+        vital_type=query_filter.vital_type,
         items=[VitalQueryItem.model_validate(v) for v in vitals_dto],
     )

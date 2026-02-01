@@ -21,6 +21,7 @@ class PatientUpdate(PatientBase):
 
 
 class PatientResponse(PatientBase):
-    patient_id: str
-    version: int
+    patient_id: Annotated[str, Field(title="환자 ID")]
+    version: Annotated[int, Field(title="버전")]
+
     model_config = ConfigDict(from_attributes=True)
