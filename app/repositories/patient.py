@@ -12,7 +12,7 @@ class PatientRepository(Protocol):
     async def update(self, patient: PatientModel) -> PatientModel: ...
 
 
-class SQLAlchemyPatientRepository:
+class SQLAlchemyPatientRepository(PatientRepository):
     def __init__(self, session: AsyncSession) -> None:
         self.session = session
 
