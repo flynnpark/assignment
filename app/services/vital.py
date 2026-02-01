@@ -51,6 +51,7 @@ class VitalService:
 
         try:
             await self.vital_repository.upsert(target)
+            await self.session.flush()  # version 증가 반영
             return VitalDTO.model_validate(target)
         except StaleDataError:
             raise HTTPException(

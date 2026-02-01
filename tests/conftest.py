@@ -1,5 +1,6 @@
 from collections.abc import AsyncGenerator
 
+import pytest
 import pytest_asyncio
 from dishka import AsyncContainer, Scope, make_async_container, provide
 from fastapi import FastAPI
@@ -10,6 +11,7 @@ from app.core.config import Settings, get_settings
 from app.core.container import AppProvider
 from app.db.base_class import Base
 from app.main import create_app
+from tests.factories import TestDataFactory
 
 
 class TestProvider(AppProvider):
@@ -53,3 +55,8 @@ async def db_session(test_container: AsyncContainer) -> AsyncGenerator[AsyncSess
         session = await request_container.get(AsyncSession)
         yield session
         await session.rollback()
+
+
+@pytest.fixture
+def factory() -> type[TestDataFactory]:
+    return TestDataFactory

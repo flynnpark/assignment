@@ -31,6 +31,7 @@ class PatientService:
             version=1,
         )
         await self.repository.create(new_patient)
+        await self.session.flush()  # DB에 반영하여 ID 등 생성
         return PatientDTO.model_validate(new_patient)
 
     @transactional
@@ -54,6 +55,7 @@ class PatientService:
             patient.birth_date = patient_in.birth_date
 
             await self.repository.update(patient)
+            await self.session.flush()  # 여기서 version_id_col이 증가함
             return PatientDTO.model_validate(patient)
         except StaleDataError:
             raise HTTPException(
